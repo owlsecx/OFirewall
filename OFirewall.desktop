@@ -1,0 +1,13 @@
+#!/usr/bin/env xdg-open
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OFirewall
+Comment=Offline firewall ruleset auditor (iptables / nftables / ufw / firewalld)
+Exec=OFirewall
+Icon=/usr/share/icons/Owl.png
+Terminal=true
+Categories=ONet;
+Keywords=OFirewall;owlsec;security;firewall;iptables;nftables;ufw;firewalld;audit;
+StartupNotify=true
