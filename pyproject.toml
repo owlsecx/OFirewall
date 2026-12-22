@@ -8,7 +8,7 @@ version = "1.0"
 description = "Offline firewall ruleset auditor for iptables / ip6tables / nftables / ufw / firewalld — normalised cross-framework rule model with exposure, shadowing, default-policy, logging, ordering and IPv6-parity checks, a weighted A+…F grade, hardening templates with CIS/NIST references and TXT/Markdown/JSON/CSV/SARIF exports; read-only, no network calls"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ["firewall", "iptables", "nftables", "ufw", "firewalld", "audit", "sarif", "security", "hardening", "owlsec"]
 classifiers = [
