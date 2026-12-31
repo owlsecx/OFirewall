@@ -32,6 +32,7 @@ def audit_ruleset(rs: Dict[str, Any], ctx: Optional[Dict[str, Any]] = None) -> D
     if rs["format"] == "unknown":
         findings = [finding("OFW-063", source=rs["source"], title="Input not recognised as a firewall "
                             "ruleset", detail="; ".join(rs["warnings"][:3]))]
+    known = rs["format"] != "unknown"
     cats_hit = {f["category"] for f in findings if sev_at_least(f["severity"], "low")}
     passes = {"exposure": "No world-exposed sensitive services detected",
               "policy": "Default-deny policy in effect on inbound paths",
@@ -41,7 +42,7 @@ def audit_ruleset(rs: Dict[str, Any], ctx: Optional[Dict[str, Any]] = None) -> D
               "ipv6": "IPv6 and ICMP coverage looks correct",
               "hygiene": "Ruleset is well-formed and tidy"}
     for c, t in passes.items():
-        if c not in cats_hit:
+        if known and c not in cats_hit:
             findings.append(_pass(c, t, rs["source"]))
     scored = [f for f in findings if f["severity"] != "pass"]
     subs = compute_subscores(scored)

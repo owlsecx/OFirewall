@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .accepted import accepted_text
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -82,6 +83,7 @@ def render_report(rep: Dict[str, Any], min_sev: str = "info", show_pass: bool = 
         for i, x in enumerate(top, 1):
             print(f"  │ {i}. {sev_label(x['severity'])} {x['title']}")
     print()
+    print(accepted_text(rep), end="")
 
 def render_rule_table(rs: Dict[str, Any], limit: int = 200) -> None:
     prepare(rs)

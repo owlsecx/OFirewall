@@ -1,5 +1,15 @@
 from __future__ import annotations
 
+from .view import split_accepted
+from .view import document
+from .presence import denied_notes
+from .compare import show_diff
+from .compare import read_report
+from .compare import compare_reports
+from .accepted import apply_accepted
+from .accepted import load_accepted
+from .presence import path_is_file
+from .presence import path_exists
 import argparse
 import ipaddress
 import json
@@ -75,6 +85,8 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--format", choices=list(EXPORTERS), help="report format (txt|md|json|csv|sarif)")
     parser.add_argument("--json", action="store_true", help="shortcut for --format json")
     parser.add_argument("-o", "--output", help="write report to file")
+    parser.add_argument("--accept", metavar="FILE", help="JSON list of accepted findings (see the README)")
+    parser.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="compare two saved reports")
     parser.add_argument("--min-severity", choices=SEVERITIES[:-1],
                         help="hide findings below this severity")
     parser.add_argument("--fail-on", choices=SEVERITIES[:-1], metavar="SEV",
@@ -102,7 +114,15 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     if args.admin_ports:
         CONFIG["extra_admin"] = args.admin_ports
     min_sev = args.min_severity or CONFIG.get("min_severity", "info")
-    fmt = "json" if args.json else (args.format or "")
+    by_name = Path(args.output).suffix.lower().lstrip(".") if args.output else ""
+    fmt = "json" if args.json else (args.format or (by_name if by_name in EXPORTERS else ""))
+    if args.compare:
+        try:
+            diff = compare_reports(*(read_report(p) for p in args.compare))
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt or "txt", args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
 
     if args.list_rules:
         if fmt == "json":
@@ -145,26 +165,53 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
             data = sys.stdin.read()
             rulesets.append(parse_text(data, "<stdin>", args.parser))
         if file_paths:
-            missing = [p for p in file_paths if not Path(p).expanduser().exists()]
+            missing = [p for p in file_paths if not path_exists(Path(p).expanduser())]
             for m in missing:
                 print(f"[ERROR] not found: {m}", file=sys.stderr)
             if missing and len(missing) == len(file_paths) and "-" not in args.path:
                 return 1
             rulesets.extend(load_rulesets([p for p in file_paths if p not in missing], args.parser))
     if not rulesets:
+        if args.path:
+            print("[ERROR] nothing to audit: no firewall configuration recognised", file=sys.stderr)
+            return 1
         if args.live:
             return 1
         parser.print_help()
         return 0
 
+    accepted = []
+    if args.accept or CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(args.accept or CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+    unknown = [rs for rs in rulesets if rs["format"] == "unknown" or (
+        rs["format"] in ("iptables", "nftables") and not rs["rules"] and not rs["chains"])]
+    for rs in unknown:
+        print(f"[ERROR] not graded: {rs['source']} (no firewall rule or chain in it)", file=sys.stderr)
+    rulesets = [rs for rs in rulesets if rs not in unknown]
+    read = {str(f) for rs in rulesets + unknown for f in [*rs.get("files", []), rs["source"]]}
+    for p in args.path or []:           # with several paths the loader leaves such a file out silently
+        full = Path(p).expanduser()
+        if p != "-" and path_is_file(full) and str(full) not in read:
+            print(f"[ERROR] not graded: {p} (no firewall rule or chain in it)", file=sys.stderr)
+            unknown.append(p)
+    if not rulesets:
+        return 1
     reports = audit_all(rulesets)
-    rc = 0
+    if accepted:
+        reports = split_accepted(apply_accepted(document(reports), accepted))
+    for note in denied_notes():
+        print(f"[!] {note}", file=sys.stderr)
+    rc = 1 if unknown else 0
     if args.show_rules and not fmt:
         for rs in rulesets:
             print_header(f"Rules — {rs['source']}")
             render_rule_table(rs, 10000)
     if fmt or args.output:
-        rc = _emit(EXPORTERS[fmt or "txt"](reports, min_sev), args.output)
+        rc = _emit(EXPORTERS[fmt or "txt"](reports, min_sev), args.output) or rc
     elif args.grade:
         for rep in reports:
             print_header(f"{Path(rep['source']).name}  ({rep['format']})")

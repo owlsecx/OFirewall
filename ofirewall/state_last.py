@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from .accepted import load_accepted
+from .view import document
+from .accepted import apply_accepted
+from .view import split_accepted
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -28,12 +32,26 @@ def _ask_paths() -> List[str]:
     raw = ask("Path(s)")
     return [p.strip().strip("'\"") for p in raw.split(",") if p.strip()]
 
+def _without_accepted(reps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Leave out what the list of the settings accepts."""
+    if CONFIG.get("accept_file") and reps:
+        try:
+            return split_accepted(apply_accepted(document(reps), load_accepted(CONFIG["accept_file"])))
+        except (OSError, ValueError) as e:
+            err("Accepted list not used: " + str(e))
+    return reps
+
 def _audit_paths(paths: List[str], fmt: str = "auto") -> List[Dict[str, Any]]:
     rss = spinner_run(load_rulesets, paths, fmt, label="parsing")
     if not rss:
         err("No firewall data recognised in the given path(s).")
         return []
-    reps = spinner_run(audit_all, rss, label="analysing")
+    for rs in [rs for rs in rss if rs["format"] == "unknown"]:
+        err(f"Not graded: {rs['source']} (no firewall rule or chain in it)")
+    rss = [rs for rs in rss if rs["format"] != "unknown"]
+    if not rss:
+        return []
+    reps = _without_accepted(spinner_run(audit_all, rss, label="analysing"))
     _remember(rss, reps)
     return reps
 

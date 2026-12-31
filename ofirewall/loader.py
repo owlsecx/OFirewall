@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .presence import path_exists, path_is_dir, path_is_file
 import shutil
 import subprocess
 import sys
@@ -23,12 +24,12 @@ def collect_files(paths: List[str]) -> List[Path]:
     out: List[Path] = []
     for p in paths:
         pp = Path(p).expanduser()
-        if pp.is_dir():
+        if path_is_dir(pp):
             for f in sorted(pp.rglob("*")):
-                if f.is_file() and f.stat().st_size <= _MAX_FILE and not f.name.startswith(".") \
+                if path_is_file(f) and f.stat().st_size <= _MAX_FILE and not f.name.startswith(".") \
                         and f.suffix.lower() not in (".pyc", ".so", ".png", ".jpg", ".gz", ".zip"):
                     out.append(f)
-        elif pp.exists():
+        elif path_exists(pp):
             out.append(pp)
         else:
             err(f"Not found: {pp}") if sys.stdout.isatty() else \
@@ -49,7 +50,7 @@ def load_rulesets(paths: List[str], fmt: str = "auto") -> List[Dict[str, Any]]:
         kind = detect_format(text, f.name) if fmt == "auto" else fmt
         fw = _FRAMEWORK.get(kind)
         if fw is None:
-            if len(paths) == 1 and Path(paths[0]).expanduser().is_file():
+            if len(paths) == 1 and path_is_file(Path(paths[0]).expanduser()):
                 rs = new_ruleset(str(f), "unknown")
                 rs["warnings"].append(f"{f}: could not detect firewall format")
                 out.append(rs)

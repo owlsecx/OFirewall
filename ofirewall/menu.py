@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .modules import module_compare
 import sys
 import time
 
@@ -18,6 +19,7 @@ _MENU_ITEMS = [
     ("7",  C.MAGENTA, "Export Last Report",  "TXT / MD / JSON / CSV / SARIF"),
     ("8",  C.BLUE,    "Check Catalog",       "all OFW-xxx checks"),
     ("9",  C.BLUE,    "Demo & Self-test",    "insecure sample rulesets"),
+    ("C",  C.CYAN,    "Compare Reports",     "what is new, what was resolved"),
     ("S",  C.YELLOW,  "Settings",            "severity filter, trusted nets ..."),
     ("A",  C.YELLOW,  "About",               "version & grading model"),
     ("X",  C.RED,     "Exit",                ""),
@@ -26,7 +28,7 @@ _MENU_ITEMS = [
 _DISPATCH = {
     "1": module_audit_file, "2": module_live, "3": module_scan_system, "4": module_paste,
     "5": module_rules_view, "6": module_harden, "7": module_export_last, "8": module_catalog,
-    "9": module_demo, "S": module_settings, "A": module_about,
+    "9": module_demo, "C": module_compare, "S": module_settings, "A": module_about,
 }
 
 def main_menu() -> None:
@@ -37,11 +39,7 @@ def main_menu() -> None:
             print(f"  {color('['+key+']', clr):<{14 if no_color() else 23}}{color(f'{label:<20}', C.WHITE)} {desc_s}")
         print()
         print(color("─" * min(terminal_width(), 70), C.CYAN))
-        try:
-            choice = input(color("[»] Select option: ", C.YELLOW)).strip().upper()
-        except EOFError:
-            print(color(f"\n  [✔] Goodbye! — {__website__}\n", C.GREEN))
-            sys.exit(0)
+        choice = input(color("[»] Select option: ", C.YELLOW)).strip().upper()
         if choice == "X":
             print(color(f"\n  [✔] Goodbye! — {__website__}\n", C.GREEN))
             sys.exit(0)

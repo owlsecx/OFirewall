@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from .compare import DIFF_FORMATS, compare_reports, read_report, render_diff
+from .state_last import _without_accepted
+from .presence import path_exists
 import ipaddress
 import re
 import shutil
@@ -51,14 +54,14 @@ def module_live() -> None:
     rss = [r for r in rss if r["rules"] or r["chains"]]
     if not rss:
         return
-    reps = audit_all(rss)
+    reps = _without_accepted(audit_all(rss))
     _remember(rss, reps)
     _show(reps)
     offer_export(reps, "live")
 
 def module_scan_system() -> None:
     print_header("Scan Standard Config Locations (read-only)")
-    found = [p for p in _COMMON_PATHS if Path(p).exists()]
+    found = [p for p in _COMMON_PATHS if path_exists(Path(p))]
     if not found:
         warn("No standard firewall config files found: " + ", ".join(_COMMON_PATHS[:4]) + " …")
         return
@@ -87,7 +90,10 @@ def module_paste() -> None:
     fmt = detect_format(text)
     info(f"Detected format: {fmt}")
     rs = parse_text(text, "<pasted>")
-    reps = audit_all([rs])
+    if rs["format"] == "unknown":
+        err("Not graded: no firewall rule or chain in it.")
+        return
+    reps = _without_accepted(audit_all([rs]))
     _remember([rs], reps)
     _show(reps)
     offer_export(reps, "pasted")
@@ -136,7 +142,7 @@ def module_demo() -> None:
     print_header("Demo — Intentionally Insecure Rulesets")
     info("Auditing built-in samples (iptables, nftables, ufw, firewalld, hardened).")
     rss = demo_rulesets()
-    reps = audit_all(rss)
+    reps = _without_accepted(audit_all(rss))
     _remember(rss, reps)
     render_batch_summary(reps)
     good, msgs = self_test()
@@ -159,6 +165,23 @@ def module_export_last() -> None:
     if not _LAST["reports"]:
         warn("Nothing to export yet."); return
     offer_export(_LAST["reports"])
+
+def module_compare() -> None:
+    print_header("Compare two reports")
+    info("Two JSON reports of OFirewall; a line that only moved is no difference.")
+    old = ask("Older report")
+    new = ask("Newer report") if old else ""
+    if not new:
+        err("No path entered.")
+        return
+    try:
+        diff = compare_reports(read_report(old), read_report(new))
+    except (OSError, ValueError) as e:
+        err(str(e))
+        return
+    render_diff(diff)
+    offer_save(DIFF_FORMATS["html"](diff), "ofirewall-comparison.html")
+
 
 def module_settings() -> None:
     while True:
@@ -220,7 +243,7 @@ def module_about() -> None:
     info(f"Version : {__version__} — Professional Edition")
     info(f"Author  : {__author__}")
     info(f"Website : {__website__}")
-    info(f"License : GPL-3.0")
+    info("License : GPL-3.0")
     info(f"Config  : {_CONFIG_FILE}")
     print()
     section("Grading model (weights)")

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from .accepted import accepted_text
+from .view import document
+from .html_report import report_to_html
 import csv
 import io
 import json
@@ -43,7 +46,7 @@ def report_to_txt(reports: List[Dict[str, Any]], min_sev: str = "info") -> str:
             for ref in f["refs"]:
                 buf.write(f"    ref  : {ref}\n")
         buf.write("=" * 70 + "\n")
-    return buf.getvalue()
+    return buf.getvalue() + "".join(accepted_text(rep) for rep in reports)
 
 def _md_esc(s: str) -> str:
     return str(s).replace("|", "\\|").replace("\n", " ")
@@ -72,7 +75,7 @@ def report_to_md(reports: List[Dict[str, Any]], min_sev: str = "info") -> str:
                            (f" — `{_md_esc(f['evidence'])}`" if f["evidence"] else ""))
             out += ["", "</details>"]
         out.append("")
-    return "\n".join(out) + "\n"
+    return "\n".join(out) + "\n" + "".join(accepted_text(rep, "md") for rep in reports)
 
 def report_to_json(reports: List[Dict[str, Any]], min_sev: str = "info") -> str:
     data = []
@@ -80,8 +83,7 @@ def report_to_json(reports: List[Dict[str, Any]], min_sev: str = "info") -> str:
         d = dict(rep)
         d["findings"] = _export_findings(rep, min_sev)
         data.append(d)
-    return json.dumps({"tool": "OFirewall", "version": __version__, "generated": stamp(),
-                       "reports": data}, indent=2, default=str)
+    return json.dumps(document(data, min_sev), indent=2, default=str)
 
 def report_to_csv(reports: List[Dict[str, Any]], min_sev: str = "info") -> str:
     buf = io.StringIO()
@@ -126,5 +128,7 @@ def report_to_sarif(reports: List[Dict[str, Any]], min_sev: str = "info") -> str
     return json.dumps(sarif, indent=2)
 
 EXPORTERS = {"txt": report_to_txt, "md": report_to_md, "json": report_to_json,
-             "csv": report_to_csv, "sarif": report_to_sarif}
-EXT = {"txt": ".txt", "md": ".md", "json": ".json", "csv": ".csv", "sarif": ".sarif"}
+             "csv": report_to_csv, "sarif": report_to_sarif,
+    "html": report_to_html,
+}
+EXT = {"html": ".html", "txt": ".txt", "md": ".md", "json": ".json", "csv": ".csv", "sarif": ".sarif"}
